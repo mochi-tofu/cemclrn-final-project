@@ -1,94 +1,74 @@
-# Wi-Fi Quality Collector (Tier 1)
+# Mobile Waste Segregation: Multi-Tier ML System
 
-`collector.py` measures the Wi-Fi on your laptop and saves everything to a local
-SQLite file (`.db`). It works offline. Nothing is sent anywhere except the small
-test traffic it measures with.
+CEMCLRN (ML Systems) final project, De La Salle University. Group 6.
 
-## What you need
+A phone classifies a photo of household waste on-device and shows the correct bin under RA 9003 (Ecological Solid Waste Management Act of 2000). Photos the model got wrong or was unsure about are uploaded to a server, used to retrain a better model in Colab, and the new model is sent back to the phone.
 
-- **Python 3.8 or newer.** Check in Command Prompt with `python --version`.
-  If it is missing, install it from python.org and tick **"Add python.exe to PATH"**.
-  If `python` does not work but `py` does, use `py` in every command below.
-- **Windows or Linux:** nothing else to install.
-- **Mac:** run `pip install pyobjc-framework-CoreWLAN` once. Give Terminal
-  Location permission if SSID/BSSID show as empty.
-- **To look at the data:** DB Browser for SQLite (sqlitebrowser.org) or DBeaver.
+## Architecture
 
-## Run it
+| Tier | Runs on | Framework | Job |
+|---|---|---|---|
+| Tier 1 (Mobile) | Android phone | LiteRT (TFLite), Kotlin | On-device classification, RA 9003 bin, user feedback, upload corrected or uncertain photos, download new models |
+| Tier 2 (Cloud/Edge) | Laptop (FastAPI server) + Google Colab (T4 GPU) | FastAPI, TensorFlow/Keras | Ingest uploads, train ResNet50 teacher, distill MobileNetV2 student, store and serve model versions |
 
-1. Put `collector.py` in a folder, e.g. `C:\wifi-quality`.
-2. Open Command Prompt and go to that folder:
-   ```
-   cd C:\wifi-quality
-   ```
-3. Start it:
-   ```
-   python collector.py --location "building-#f-room" --device "laptop-name" --db wifi_data.db
-   ```
-   - location ex: goks-3f-302
-   - buildings: goks, andrew, lib, ls, yuch
-4. Leave the window open. Every 5 seconds it prints one line, for example:
-   ```
-   [14:03:22] library-4f | signal 87% | latency 12 ms | loss 0% | down 0.85s (ttfb 0.10s) up 1.20s | APs 14 (same ch 3, overlap 5)
-   ```
-   The first lines show `n/a` until the first download and scan finish. That is normal.
-5. Stop it with **Ctrl+C**. Wait for `Saved.`
+Data flow:
 
+```
+Phone classifies -> user confirms or corrects -> POST /upload -> server
+Colab pulls GET /uploads/export -> retrain teacher -> re-distill student -> export .tflite v2
+Team registers v2 (POST /model) -> phone checks GET /model/latest -> downloads v2, verifies SHA-256, switches
+```
 
-## Options
+## Classes and bins
 
-| Option | Required | Default | Meaning |
-| --- | --- | --- | --- |
-| `--location` | yes | | Short name for the spot. Use the agreed names, lowercase, no spaces |
-| `--device` | yes | | Your laptop's name. Unique per member, same every time |
-| `--db` | no | `wifi_data.db` | File to save to. Running again adds to the same file |
-| `--reading-interval` | no | `5` | Seconds between readings (signal + pings) |
-| `--transfer-interval` | no | `60` | Seconds between download + upload tests |
-| `--scan-interval` | no | `60` | Seconds between nearby access point scans |
-| `--pings` | no | `5` | Pings per reading |
-| `--no-rescan` | no | off | Do not force a fresh Wi-Fi scan before each access point scan |
+| Class | RA 9003 bin |
+|---|---|
+| biological | Biodegradable |
+| paper, cardboard, plastic, glass, metal | Recyclable |
+| trash (sachets, wrappers, soiled items) | Residual |
+| battery | Special / Hazardous |
 
-**Keep every setting the same on all laptops for the whole collection.**
-Only `--location`, `--device` and `--db` should differ.
+`labels.txt` is the single source of truth for class order. The app, server and notebook all read it.
 
-## Moving to a new location
+## Repository layout
 
-Press Ctrl+C, walk to the new spot, then start again with the new `--location`
-and the **same** `--db`. Write the move on the shared log sheet.
+| Path | Contents |
+|---|---|
+| `waste_segregation_training.ipynb` | Colab notebook: splits, MobileNetV2 baseline, ResNet50 teacher, distillation, int8 export, evaluation |
+| `labels.txt` | Class order (model output order) |
+| `splits/` | Fixed train/val/test file lists (70/15/15, stratified, seed 42) |
+| `models/` | `model_vN.json` metadata only (`.tflite` files are on Drive and the server) |
+| `app/` | Android app (Tier 1). See `app/README.md` |
+| `server/` | FastAPI server (Tier 2). See `server/README.md` |
+| `report/` | Notes for the report |
 
-## Before campus day (checklist)
+## Model v1
 
-- [ ] Run it at home for 10 to 60 minutes with `--location home --db test.db`
-- [ ] Open the file in DB Browser. Check `readings`, `pings`, `downloads`, `scans`
-      and `scan_aps` all have rows, and that signal, download and scan values are not empty
-- [ ] Check that `ap_count` in `scans` changes over time (it should, now that a fresh scan is forced)
-- [ ] Stop the laptop from sleeping while plugged in:
-      `powercfg /change standby-timeout-ac 0`
-- [ ] Turn off Wi-Fi power saving in your adapter settings if you can
+Distilled MobileNetV2 (teacher: ResNet50), trained on 6,004 images, int8 post-training quantization.
 
-## On campus
+| | fp32 | int8 (shipped) |
+|---|---|---|
+| Test accuracy (Kaggle split, 1,287 images) | 92.23% | 91.92% |
+| Size | 8.53 MB | 2.63 MB |
 
-- Plug in, keep the window open, do not close the lid.
-- Use a fresh file for campus data, e.g. `--db campus_kirby.db`, so home tests do not mix in.
-- At the end of each day: **stop the collector first**, then copy the `.db` to the shared Drive.
-  (While it runs you will see `.db-wal` and `.db-shm` files. They merge into the `.db` when it stops.)
+Input: 224x224 RGB, raw 0 to 255 (preprocessing is inside the model). Output: 8 softmax probabilities.
 
-## Viewing the data
+## Quick start
 
-Open the `.db` in DB Browser for SQLite → **Browse Data** → pick a table.
-Tick **Read only** when opening if the collector is still running, otherwise
-DB Browser can lock the file.
+1. Server: follow `server/README.md` (install, start, ngrok, register the model).
+2. App: follow `app/README.md` (open in Android Studio, or install the APK).
+3. In the app, enter the server URL and tap Save URL.
 
-## If something looks wrong
+## Dataset
 
-| You see | Meaning |
-| --- | --- |
-| `signal no wifi` but latency works | Windows is not in English, or you are on Ethernet. Send the output of `netsh wlan show interfaces` to A |
-| `latency all lost`, `loss 100%` | No internet, or port 443 is blocked |
-| `down FAILED` every time | The test site is blocked. Open the download URL in a browser to check |
-| `APs FAILED` | The scan command failed. On Mac, install `pyobjc-framework-CoreWLAN` |
-| `error: the following arguments are required` | You left out `--location` or `--device` |
+Garbage Classification (12 Classes) ENHANCED by huberthamelin on Kaggle, based on Mostafa Abla's Garbage Classification dataset. License: ODbL v1.0 (database) and DbCL v1.0 (contents). Images are not included in this repository; `splits/` lists the files used.
 
-## Data use
+Green, brown and white glass are merged into `glass`. Clothes and shoes are not used.
 
-About 1.5 MB per minute (1 MB down + 0.5 MB up), roughly 90 MB per hour per laptop.
+## Team
+
+- Dimaunahan, Chelsea Jei
+- Lee, Ashley Fiona
+- Ong, Eiress Bassey
+- Tiu, Kyle Thomas
+- Xu, Kai Wen

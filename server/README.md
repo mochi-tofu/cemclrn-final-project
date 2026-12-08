@@ -1,0 +1,134 @@
+# Tier 2 server (FastAPI)
+
+Runs on one teammate's laptop during the demo. It:
+
+1. receives photos from the Android app (`POST /upload`)
+2. gives Colab a zip of new photos for retraining (`GET /uploads/export`)
+3. stores model versions and tells phones about the newest one (`POST /model`, `GET /model/latest`, `GET /model/{version}`)
+
+Uploaded photos, the upload log (SQLite) and model files are saved in `server/data/`, which is not committed to git.
+
+## 1. Install (once)
+
+You need Python 3.10 or newer. In Command Prompt, from the repo folder:
+
+```bash
+cd server
+```
+
+```bash
+python -m venv .venv
+```
+
+```bash
+.venv\Scripts\activate
+```
+
+```bash
+pip install -r requirements.txt
+```
+
+On Mac/Linux, activate with `source .venv/bin/activate` instead.
+
+## 2. Start the server
+
+Choose a secret API key (any long random text). Only the team uses it, for registering models and exporting photos. Do not put it in git.
+
+Windows (Command Prompt):
+
+```bash
+set API_KEY=put-a-long-secret-here
+```
+
+```bash
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+Mac/Linux: `API_KEY=put-a-long-secret-here uvicorn main:app --host 0.0.0.0 --port 8000`
+
+Check it: open `http://localhost:8000` in a browser. It shows the labels, upload counts and the latest model.
+
+`http://localhost:8000/docs` opens a test page where you can try every endpoint by clicking (including uploading a model with your API key).
+
+## 3. Make it reachable from the phone
+
+### Option A: ngrok (works on any network)
+
+ngrok gives the laptop a public `https://...` address and forwards it to `localhost:8000`.
+
+1. Sign up at ngrok.com (free), download ngrok, and copy your authtoken from the dashboard.
+2. Once:
+   ```bash
+   ngrok config add-authtoken YOUR_TOKEN
+   ```
+3. In a second Command Prompt window, while the server is running:
+   ```bash
+   ngrok http 8000
+   ```
+4. Copy the `https://....ngrok-free.app` address it prints. Put it in the app's **Server URL** box and tap **Save URL**.
+
+The free address changes every time you restart ngrok, so re-enter it in the app after a restart. If your ngrok dashboard offers a free fixed domain, use it (`ngrok http --url=YOUR-DOMAIN 8000`) so the address never changes.
+
+### Option B: same Wi-Fi (no ngrok)
+
+1. Put the phone and laptop on the same network. A phone hotspot works; campus Wi-Fi often blocks device-to-device traffic.
+2. Find the laptop's IP with `ipconfig` (the IPv4 address, for example `192.168.1.20`).
+3. In the app, use `http://192.168.1.20:8000`.
+4. If the phone cannot connect, allow Python through the Windows Firewall when Windows asks.
+
+## 4. Register the v1 model (once)
+
+Download `model_v1_int8.tflite` and `model_v1.json` from the team Drive folder (`waste_segregation/models/v1`). Then:
+
+```bash
+curl -H "X-API-Key: put-a-long-secret-here" -F version=v1 -F model=@model_v1_int8.tflite -F metadata=@model_v1.json http://localhost:8000/model
+```
+
+The server checks that the file's SHA-256 matches the one in `model_v1.json`. It answers with `"ok": true`. (Or do the same on the `/docs` page.)
+
+Register v2 the same way after retraining, with `version=v2`. Phones pick it up on their next start or when they tap **Check update**.
+
+## 5. Get the uploads into Colab (retraining loop)
+
+In Colab, with the server and ngrok running:
+
+```python
+import requests, zipfile, io
+SERVER = "https://xxxx.ngrok-free.app"   # your ngrok address
+API_KEY = "put-a-long-secret-here"        # better: store it in Colab Secrets
+
+r = requests.get(f"{SERVER}/uploads/export",
+                 headers={"X-API-Key": API_KEY, "ngrok-skip-browser-warning": "true"})
+r.raise_for_status()
+print("photos:", r.headers["X-Upload-Count"])
+zipfile.ZipFile(io.BytesIO(r.content)).extractall("/content/uploads")
+```
+
+You get `/content/uploads/<user_label>/<id>.jpg` plus `manifest.csv` (predicted label, confidence, model version, times).
+
+By default the export gives only photos not exported before, and then marks them as exported. To download everything again: `/uploads/export?only_new=false`.
+
+## Endpoints
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /` | anyone | status, labels, upload counts per label, latest model |
+| `POST /upload` | app | multipart: `image` (JPEG), `predicted_label`, `confidence`, `user_label`, `model_version`, `timestamp` |
+| `GET /uploads/export` | team (API key) | zip of photos + `manifest.csv` |
+| `POST /model` | team (API key) | multipart: `version` (v1, v2, ...), `model` (.tflite), optional `metadata` (model_vN.json) |
+| `GET /model/latest` | app | `{"version", "url", "sha256", "test_accuracy", "date"}` |
+| `GET /model/{version}` | app | the .tflite file (also used for rollback) |
+| `GET /model/{version}/meta` | anyone | the stored model_vN.json |
+
+## Checks the server does
+
+- Labels must be in `labels.txt` (the repo's single source of truth).
+- Uploads must be JPEG, at most 10 MB. File names are generated by the server, never taken from the phone.
+- Models must be real `.tflite` files, versions must look like `v1`, `v2`, and an existing version cannot be overwritten.
+- If `model_vN.json` is sent, its `sha256` must match the uploaded file.
+- Exporting photos and registering models need the API key, because photos are user data (Data Privacy Act).
+
+## For the report
+
+- Upload time per image: shown in the app after each upload ("last took ... ms").
+- Each upload row stores the phone's timestamp and the server's `received_at`, so you can measure the time from upload to v2 on the phone.

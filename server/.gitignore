@@ -1,0 +1,4 @@
+# Uploaded photos, the upload database and model files stay on the server laptop
+data/
+__pycache__/
+.venv/
