@@ -1,0 +1,22 @@
+{
+  "version": "v1",
+  "date": "2026-12-07",
+  "trainingImages": 6004,
+  "shippedVariant": "int8",
+  "testAccuracy": 0.9192,
+  "sha256": "5dfefbadb1dd5d186f463e21e7eb8f549a57ca3cf53cf6d5beb7bed700d38449",
+  "variants": {
+    "fp32": {
+      "valAccuracy": 0.9153,
+      "testAccuracy": 0.9223,
+      "sizeMb": 8.529,
+      "sha256": "af8df75dd14c56db6e24e0a4480626e1a852e8cb78ec592b0691721f84244e0a"
+    },
+    "int8": {
+      "valAccuracy": 0.913,
+      "testAccuracy": 0.9192,
+      "sizeMb": 2.63,
+      "sha256": "5dfefbadb1dd5d186f463e21e7eb8f549a57ca3cf53cf6d5beb7bed700d38449"
+    }
+  }
+}

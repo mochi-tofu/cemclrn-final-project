@@ -1,0 +1,8 @@
+biological
+paper
+cardboard
+plastic
+glass
+metal
+trash
+battery
