@@ -6,7 +6,7 @@ A mobile waste classification system that identifies household waste from a phot
 
 ## Documentation
 
-For more details about the system design, implementation, model evaluation, and results, see the [Project Paper](./report/CEMCLRN_Finalpaper.pdf).
+For more details about the system design, implementation, model evaluation, and results, see the [Project Paper](./report/CEMCLRN_Finalpaper.pdf) and  [Google Drive](https://drive.google.com/drive/folders/1UhgOLXXkBCErEZOqMAiAGAjmKwWB9zrd?usp=sharing).
 
 ## Architecture
 
