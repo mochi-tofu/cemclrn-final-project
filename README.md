@@ -24,8 +24,12 @@ Team registers v2 (POST /model) -> phone checks GET /model/latest -> downloads v
 | Class | RA 9003 bin |
 |---|---|
 | biological | Biodegradable |
-| paper, cardboard, plastic, glass, metal | Recyclable |
-| trash (sachets, wrappers, soiled items) | Residual |
+| paper | Recyclable |
+| cardboard | Recyclable |
+| plastic | Recyclable |
+| glass | Recyclable |
+| metal | Recyclable |
+| trash | Residual |
 | battery | Special / Hazardous |
 
 `labels.txt` is the single source of truth for class order. The app, server and notebook all read it.
