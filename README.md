@@ -19,7 +19,7 @@ Colab pulls GET /uploads/export -> retrain teacher -> re-distill student -> expo
 Team registers v2 (POST /model) -> phone checks GET /model/latest -> downloads v2, verifies SHA-256, switches
 ```
 
-## Classes and bins
+## Labeling Standards (Classes and bins)
 
 | Class | RA 9003 bin |
 |---|---|
@@ -29,6 +29,21 @@ Team registers v2 (POST /model) -> phone checks GET /model/latest -> downloads v
 | battery | Special / Hazardous |
 
 `labels.txt` is the single source of truth for class order. The app, server and notebook all read it.
+
+## Data Provenance
+
+| Field | Details |
+|---|---|
+| Dataset name | Garbage Classification (12 Classes) ENHANCED |
+| Original creator | Mostafa Abla |
+| Original dataset | Garbage Classification dataset |
+| Kaggle uploader | huberthamelin |
+| Source URL | [[Kaggle dataset link](https://www.kaggle.com/datasets/huberthamelin/garbage-classification-labels-corrections)] |
+| Retrieval date | December 06, 2026 |
+| License | ODbL v1.0 (database) and DbCL v1.0 (contents) |
+| Dataset modifications | Green, brown, and white glass merged into `glass`; clothes and shoes excluded |
+
+Images are not included in this repository; `splits/` lists the files used.
 
 ## Repository layout
 
@@ -58,12 +73,6 @@ Input: 224x224 RGB, raw 0 to 255 (preprocessing is inside the model). Output: 8 
 1. Server: follow `server/README.md` (install, start, ngrok, register the model).
 2. App: follow `app/README.md` (open in Android Studio, or install the APK).
 3. In the app, enter the server URL and tap Save URL.
-
-## Dataset
-
-Garbage Classification (12 Classes) ENHANCED by huberthamelin on Kaggle, based on Mostafa Abla's Garbage Classification dataset. License: ODbL v1.0 (database) and DbCL v1.0 (contents). Images are not included in this repository; `splits/` lists the files used.
-
-Green, brown and white glass are merged into `glass`. Clothes and shoes are not used.
 
 ## Team
 
