@@ -2,7 +2,11 @@
 
 CEMCLRN (ML Systems) final project, De La Salle University. Group 6.
 
-A phone classifies a photo of household waste on-device and shows the correct bin under RA 9003 (Ecological Solid Waste Management Act of 2000). Photos the model got wrong or was unsure about are uploaded to a server, used to retrain a better model in Colab, and the new model is sent back to the phone.
+A mobile waste classification system that identifies household waste from a photo and recommends the corresponding disposal bin based on RA 9003 (Ecological Solid Waste Management Act of 2000). The Android application performs classification on-device. Users can confirm or correct predictions, with corrected or uncertain images submitted to a server for future model retraining. Updated models can then be distributed to the application.
+
+## Documentation
+
+For more details about the system design, implementation, model evaluation, and results, see the [Project Paper](./report/CEMCLRN_finalpaper.pdf).
 
 ## Architecture
 
@@ -71,6 +75,44 @@ Distilled MobileNetV2 (teacher: ResNet50), trained on 6,004 images, int8 post-tr
 | Size | 8.53 MB | 2.63 MB |
 
 Input: 224x224 RGB, raw 0 to 255 (preprocessing is inside the model). Output: 8 softmax probabilities.
+
+## Model Evaluation
+
+The final INT8 model was evaluated using a held-out test set of 1,287 images from the Kaggle dataset.
+
+- **Test accuracy:** 91.92%
+- **Macro-F1 score:** 0.9189
+- **Macro precision:** 0.9189
+- **Macro recall:** 0.9232
+
+Per-class precision, recall, and F1-scores, along with the confusion matrix, are included in the project paper.
+
+### Confidence Threshold
+
+The application uses a confidence threshold of 0.60. Predictions at or above this threshold can be confirmed or corrected by the user, while predictions below it require manual category selection.
+On the validation set, this threshold achieved 93.22% accepted accuracy with 96.27% coverage.
+
+### Mobile Inference Benchmark
+
+| **Field** | **Result** |
+|---|---|
+| Device | Xiaomi 24090RA29G |
+| Operating System | Android 14 |
+| Warm-up runs | 10 |
+| Timed runs | 100 |
+| Median inference time | 9.50 ms |
+
+## Responsible AI and Data Privacy
+
+- **Class imbalance:** Class weights are used during training to help balance the categories. Per-class scores and the confusion matrix are also checked to identify categories the model struggles with.
+- **User feedback:** The application allows users to confirm or correct predictions. Predictions with confidence scores below 0.60 require manual category selection.
+- **Data privacy:** The application does not require user accounts or collect GPS information. Images are converted to JPEG before uploading to remove EXIF metadata.
+- **Uploaded images:** Only corrected or uncertain images are submitted to the server for future retraining.
+- **Model updates:** The SHA-256 checksum of a downloaded model is verified before it replaces the current model.
+
+## Limitations and Future Improvements
+
+The test set was separated from the training and validation sets using a stratified 70/15/15 split. However, all sets came from the same Kaggle dataset, so separation by people, locations, dates, or devices was not guaranteed. Further testing is needed using images from different environments, lighting conditions, camera devices, angles, and backgrounds. Additional testing should also focus on visually similar materials, particularly glass, plastic, and metal. Furthermore, future improvement include collecting more local waste images, expanding underrepresented categories, evaluating performance under real-world conditions, and conducting pilot testing with users. Memory usage, throughput, and energy consumption may also be measured in future evaluations.
 
 ## Quick start
 
