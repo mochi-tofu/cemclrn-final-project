@@ -114,6 +114,10 @@ On the validation set, this threshold achieved 93.22% accepted accuracy with 96.
 
 The test set was separated from the training and validation sets using a stratified 70/15/15 split. However, all sets came from the same Kaggle dataset, so separation by people, locations, dates, or devices was not guaranteed. Further testing is needed using images from different environments, lighting conditions, camera devices, angles, and backgrounds. Additional testing should also focus on visually similar materials, particularly glass, plastic, and metal. Furthermore, future improvement include collecting more local waste images, expanding underrepresented categories, evaluating performance under real-world conditions, and conducting pilot testing with users. Memory usage, throughput, and energy consumption may also be measured in future evaluations.
 
+## AI Declaration
+
+AI tools were used to assist with project planning and development through back-and-forth discussions, brainstorming, and suggestions. They were also used to generate and debug code for the mobile application, machine learning model, and server-side implementation. All generated code was reviewed, tested, and modified by the group as needed.
+
 ## Quick start
 
 1. Server: follow `server/README.md` (install, start, ngrok, register the model).
